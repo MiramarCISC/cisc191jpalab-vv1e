@@ -8,4 +8,5 @@ import edu.sdccd.cisc191.model.PlayerAccount;
 
 public interface PlayerAccountRepository extends JpaRepository<PlayerAccount, Long> {
     Optional<PlayerAccount> findByUsername(String username);
+    boolean existsByUsername(String username);
 }

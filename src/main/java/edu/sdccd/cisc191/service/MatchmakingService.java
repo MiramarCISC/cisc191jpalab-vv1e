@@ -31,34 +31,61 @@ public class MatchmakingService {
     }
 
     public PlayerAccount registerPlayer(String username, int rating) {
-        // TODO: Create a new PlayerAccount and save it with playerAccountRepository.
-        throw new UnsupportedOperationException("TODO: implement registerPlayer");
+        if (username == null || username.isEmpty()) {
+            throw new IllegalArgumentException("Cannot register player with empty or null username");
+        }
+
+        if (playerAccountRepository.existsByUsername(username)) {
+            throw new IllegalArgumentException(
+                String.format("Player with username %s already exists", username)
+            );
+        }
+
+        PlayerAccount player = new PlayerAccount(username, rating);
+        playerAccountRepository.save(player);
+
+        return player;
     }
 
     public QueueEntry enqueuePlayer(Long playerId) {
-        // TODO:
-        // 1. Load the player by id or throw IllegalArgumentException if missing.
-        // 2. Create a QueueEntry with Instant.now().
-        // 3. Save it with queueEntryRepository.
-        throw new UnsupportedOperationException("TODO: implement enqueuePlayer");
+        PlayerAccount player = playerAccountRepository.findById(playerId)
+            .orElseThrow(IllegalArgumentException::new);
+
+        QueueEntry entry = new QueueEntry(player, Instant.now());
+        return queueEntryRepository.save(entry);
     }
 
     public MatchRecord createMatch(Long playerOneId, Long playerTwoId, String arenaName) {
-        // TODO:
-        // 1. Load both players or throw IllegalArgumentException.
-        // 2. Create a MatchRecord with status OPEN.
-        // 3. Save it with matchRecordRepository.
-        throw new UnsupportedOperationException("TODO: implement createMatch");
+        if (arenaName == null || arenaName.isEmpty()) {
+            throw new IllegalArgumentException("Cannot create match with undefined arena.");
+        }
+
+        PlayerAccount playerOne = playerAccountRepository.findById(playerOneId)
+            .orElseThrow(IllegalArgumentException::new);
+
+        PlayerAccount playerTwo = playerAccountRepository.findById(playerTwoId)
+            .orElseThrow(IllegalArgumentException::new);
+
+        MatchRecord record = new MatchRecord(playerOne, playerTwo, arenaName, MatchStatus.OPEN);
+        return matchRecordRepository.save(record);
     }
 
     public MatchRecord finishMatch(Long matchId, Long winnerId) {
-        // TODO:
-        // 1. Load the match or throw IllegalArgumentException.
-        // 2. Load the winner or throw IllegalArgumentException.
-        // 3. Verify winner is either playerOne or playerTwo, else throw IllegalArgumentException.
-        // 4. Set winner and status COMPLETED.
-        // 5. Save and return the match.
-        throw new UnsupportedOperationException("TODO: implement finishMatch");
+        MatchRecord match = matchRecordRepository.findById(matchId)
+            .orElseThrow(IllegalArgumentException::new);
+
+        PlayerAccount playerWinner = playerAccountRepository.findById(winnerId)
+            .orElseThrow(IllegalArgumentException::new);
+
+        if (!match.getPlayerOne().equals(playerWinner) && !match.getPlayerTwo().equals(playerWinner)) {
+            throw new IllegalArgumentException("Player does not exist in match.");
+        }
+
+        match.setWinner(playerWinner);
+        match.setStatus(MatchStatus.COMPLETED);
+
+        // Explicit saving isn't typically necessary, as JPA handles it automatically.
+        return matchRecordRepository.save(match);
     }
 
     public List<QueueEntry> getQueue() {
@@ -66,9 +93,11 @@ public class MatchmakingService {
     }
 
     public List<MatchRecord> findRecentMatchesForPlayer(Long playerId) {
-        // TODO:
-        // 1. Verify the player exists or throw IllegalArgumentException.
-        // 2. Return matches where the player appears as playerOne or playerTwo.
-        throw new UnsupportedOperationException("TODO: implement findRecentMatchesForPlayer");
+        // Checking for Player existence.
+        if (!playerAccountRepository.existsById(playerId)) {
+            throw new IllegalArgumentException("Player does not exist.");
+        }
+
+        return matchRecordRepository.findByPlayerOneIdOrPlayerTwoIdOrderByIdDesc(playerId, playerId);
     }
 }
